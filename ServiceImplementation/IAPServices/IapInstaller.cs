@@ -1,5 +1,6 @@
 ﻿namespace ServiceImplementation.IAPServices
 {
+    using GameConfigs;
     using GameFoundation.Scripts.Utilities.Extension;
     using Zenject;
 
@@ -9,7 +10,15 @@
         {
             if (!this.Container.HasBinding<UnityIapReceiptValidationKeys>())
             {
-                this.Container.BindInstance(new UnityIapReceiptValidationKeys());
+                // The key set in GDK Manager > IAP; a game may bind its own keys instead.
+                this.Container.Bind<UnityIapReceiptValidationKeys>()
+                    .FromMethod(ctx =>
+                    {
+                        var gdkConfig = ctx.Container.TryResolve<GDKConfig>();
+                        var config    = gdkConfig != null && gdkConfig.HasGameConfig<IapConfig>() ? gdkConfig.GetGameConfig<IapConfig>() : null;
+                        return new UnityIapReceiptValidationKeys(config != null ? config.GetGooglePlayPublicKey() : null);
+                    })
+                    .AsSingle();
             }
 
             this.Container.BindInterfacesAndSelfToAllTypeDriveFrom<IIapReceiptValidator>();

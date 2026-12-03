@@ -3,7 +3,9 @@ namespace ServiceImplementation.IAPServices
     using System;
     using Cysharp.Threading.Tasks;
     using UnityEngine;
+#if UNITY_IAP
     using UnityEngine.Purchasing.Security;
+#endif
 
     public sealed class UnityIapReceiptValidationKeys
     {
@@ -17,6 +19,7 @@ namespace ServiceImplementation.IAPServices
         }
     }
 
+#if UNITY_IAP
     public sealed class UnityCrossPlatformReceiptValidator : IIapReceiptValidator
     {
         private const string FakeStoreName       = "fake";
@@ -42,15 +45,18 @@ namespace ServiceImplementation.IAPServices
         {
             try
             {
+#if UNITY_ANDROID
+                // Only Google Play needs its key; StoreKit 2 orders are validated on the device without one.
                 if (keys?.GooglePlayPublicKey == null)
                 {
-                    Debug.LogWarning("[Unity IAP] CrossPlatformValidator was not initialized because validation keys are missing.");
+                    Debug.LogWarning("[Unity IAP] CrossPlatformValidator was not initialized because the Google Play licence key is missing.");
                     return;
                 }
+#endif
 
-                this.validator = keys.AppleRootCertificate != null
+                this.validator = keys?.AppleRootCertificate != null
                     ? new CrossPlatformValidator(keys.GooglePlayPublicKey, keys.AppleRootCertificate, Application.identifier)
-                    : new CrossPlatformValidator(keys.GooglePlayPublicKey, Application.identifier);
+                    : new CrossPlatformValidator(keys?.GooglePlayPublicKey, Application.identifier);
                 Debug.Log("[Unity IAP] CrossPlatformValidator initialized successfully.");
             }
             catch (Exception exception)
@@ -153,4 +159,5 @@ namespace ServiceImplementation.IAPServices
             return true;
         }
     }
+#endif
 }

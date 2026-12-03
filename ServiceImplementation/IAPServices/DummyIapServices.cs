@@ -19,7 +19,7 @@ namespace ServiceImplementation.IAPServices
             remove { }
         }
 
-        public UniTask Initialize(Dictionary<string, ProductType> iapPacks)
+        public UniTask Initialize(Dictionary<string, ProductType> iapPacks, string environment = "production")
         {
             return UniTask.CompletedTask;
         }
