@@ -9,6 +9,7 @@
         "Zenject-Source",
         "Zenject-Signals",
         "GameFoundation.Utilities",
+        "GameFoundation.GameConfigs",
         "UniTask",
         "Unity.Purchasing.Security",
         "Unity.Purchasing.SecurityCore",

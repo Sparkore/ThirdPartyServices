@@ -1,3 +1,4 @@
+#if UNITY_IAP
 namespace ServiceImplementation.IAPServices
 {
     using System;
@@ -65,16 +66,29 @@ namespace ServiceImplementation.IAPServices
 
         #region Initialization
 
-        public async UniTask Initialize(Dictionary<string, ProductType> iapPacks)
+        private UniTask? initializeTask;
+
+        public UniTask Initialize(Dictionary<string, ProductType> iapPacks, string environment = "production")
         {
-            await InitializeUnityServices();
+            // A failed connection (e.g. no network) is not kept: the next call connects again.
+            if (this.initializeTask is not { Status: UniTaskStatus.Pending or UniTaskStatus.Succeeded })
+                this.initializeTask = this.InitializeOnce(iapPacks, environment).Preserve();
+            return this.initializeTask.Value;
+        }
+
+        private async UniTask InitializeOnce(Dictionary<string, ProductType> iapPacks, string environment)
+        {
+            await InitializeUnityServices(environment);
             await InitializeUnityIAP(iapPacks);
         }
 
-        private async UniTask InitializeUnityServices(string environment = "production")
+        private async UniTask InitializeUnityServices(string environment)
         {
             try
             {
+                // The game's sign-in may be starting Unity Services right now, in its own environment: wait for it.
+                while (UnityServices.State == ServicesInitializationState.Initializing) await UniTask.Yield();
+
                 if (UnityServices.State != ServicesInitializationState.Initialized)
                 {
                     var options = new InitializationOptions().SetEnvironmentName(environment);
@@ -90,6 +104,15 @@ namespace ServiceImplementation.IAPServices
 
         private async UniTask InitializeUnityIAP(Dictionary<string, ProductType> iapPacks)
         {
+            if (storeController == null) this.CreateStoreController();
+
+            await storeController.Connect();
+
+            InitializeProducts(iapPacks);
+        }
+
+        private void CreateStoreController()
+        {
             var storeName = GetUnityIAPStoreName();
             storeController = string.IsNullOrEmpty(storeName)
                 ? UnityIAPServices.StoreController()
@@ -104,10 +127,6 @@ namespace ServiceImplementation.IAPServices
             storeController.OnPurchaseDeferred += OnPurchaseDeferred;
             storeController.OnPurchasesFetched += OnPurchasesFetched;
             storeController.OnPurchasesFetchFailed += OnPurchasesFetchFailed;
-
-            await storeController.Connect();
-
-            InitializeProducts(iapPacks);
         }
 
         public void Dispose()
@@ -501,3 +520,4 @@ namespace ServiceImplementation.IAPServices
 
     }
 }
+#endif

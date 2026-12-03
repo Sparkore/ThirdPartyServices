@@ -1,0 +1,21 @@
+{
+    "name": "3rd.IAP.Editor",
+    "rootNamespace": "",
+    "references": [
+        "3rd.IAP",
+        "GameFoundation.Editor",
+        "GameFoundation.GameConfigs",
+        "GameFoundation.DataManager"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
