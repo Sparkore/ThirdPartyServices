@@ -60,6 +60,12 @@ namespace ServiceImplementation.FireBaseRemoteConfig.Editor
             keys.Add(this.liveValues);
             this.Add(keys);
 
+            var firebase = Section("Firebase",
+                "The live Remote Config of this game's Firebase project: load it, edit values, publish. Keys from the list above that are " +
+                "missing in Firebase can be created here. Only the values you change are written; conditions and other keys are kept.");
+            firebase.Add(new FirebaseRemoteConfigSection(() => this.Config, this.AddKeyToList));
+            this.Add(firebase);
+
             this.Add(Section("Game setup",
                 "Project installer: RemoteConfigServicesInstaller.Install(this.Container);  Loading screen: await remoteConfigLoader.FetchAsync(); " +
                 "then read values with IRemoteConfig (GetRemoteConfigStringValue / Bool / Int / Float)."));
@@ -128,6 +134,20 @@ namespace ServiceImplementation.FireBaseRemoteConfig.Editor
             this.liveValues.Add(refresh);
         }
 
+        /// <summary>Adds a key found in Firebase to the key list (saved in the settings asset).</summary>
+        private void AddKeyToList(string key, string defaultValue, string note)
+        {
+            this.serializedConfig.Update();
+            var keys = this.serializedConfig.FindProperty("keys");
+            keys.arraySize++;
+            var item = keys.GetArrayElementAtIndex(keys.arraySize - 1);
+            item.FindPropertyRelative("key").stringValue          = key;
+            item.FindPropertyRelative("defaultValue").stringValue = defaultValue;
+            item.FindPropertyRelative("note").stringValue         = note;
+            this.serializedConfig.ApplyModifiedProperties();
+            AssetDatabase.SaveAssetIfDirty(this.Config);
+        }
+
         private static VisualElement Section(string title, string hint)
         {
             var section = new VisualElement();
@@ -139,14 +159,14 @@ namespace ServiceImplementation.FireBaseRemoteConfig.Editor
             return section;
         }
 
-        private static Label Hint(string text)
+        internal static Label Hint(string text)
         {
             var label = new Label(text);
             label.AddToClassList("gdk-hint");
             return label;
         }
 
-        private static VisualElement Row(string name, string value, string state)
+        internal static VisualElement Row(string name, string value, string state)
         {
             var row = new VisualElement();
             row.AddToClassList("gdk-row");

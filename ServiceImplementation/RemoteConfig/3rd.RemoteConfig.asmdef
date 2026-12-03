@@ -6,6 +6,7 @@
         "ByteBrewSDK",
         "GameFoundation.Utilities",
         "GameFoundation.Auth",
+        "GameFoundation.AppUpdate",
         "GameFoundation.GameConfigs",
         "3rd.Firebase",
         "Zenject-Signals",
