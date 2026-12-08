@@ -7,6 +7,7 @@
         "GameFoundation.Utilities",
         "GameFoundation.Auth",
         "GameFoundation.AppUpdate",
+        "GameFoundation.RemoteContent",
         "GameFoundation.GameConfigs",
         "3rd.Firebase",
         "Zenject-Signals",
