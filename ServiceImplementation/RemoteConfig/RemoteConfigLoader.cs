@@ -53,6 +53,27 @@ namespace ServiceImplementation.FireBaseRemoteConfig
             return this.IsFetched;
         }
 
+        /// <summary>
+        /// Starts the fetch (once per session) and waits for it until <paramref name="cancellation"/>, also on the first launch:
+        /// for callers that need this session's values when they can get them (remote content overrides, A/B tests) and bound the
+        /// wait themselves. Returns true when fresh values are available.
+        /// </summary>
+        public async UniTask<bool> WaitAsync(System.Threading.CancellationToken cancellation)
+        {
+            this.StartFetch();
+            if (this.IsFetched) return true;
+            try
+            {
+                await this.fetched.Task.AttachExternalCancellation(cancellation);
+            }
+            catch (OperationCanceledException)
+            {
+                // The caller's time is up: it continues without fresh values.
+            }
+
+            return this.IsFetched;
+        }
+
         private void StartFetch()
         {
             if (this.started) return;
