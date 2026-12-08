@@ -5,10 +5,10 @@ namespace ServiceImplementation.FireBaseRemoteConfig.RemoteContent
     using GameFoundation.Scripts.RemoteContent;
 
     /// <summary>
-    /// Remote content override source <c>remote-config</c>: the data release / assets build this player uses, read from the remote
-    /// config keys set in RemoteContentConfig (default <c>content_data_release</c>, <c>content_assets_build</c>). Works with any
-    /// <see cref="IRemoteConfig"/> provider (Firebase, ByteBrew, UGS), so app version conditions and A/B experiments are the
-    /// provider's own. Sparkore Hub writes the per-app-version values; experiments override them for their groups.
+    /// Remote content override source <c>remote-config</c>: the data / assets version this player uses (e.g. <c>0.0.1.4</c>), read
+    /// from the remote config keys set in RemoteContentConfig (default <c>content_data_release</c>, <c>content_assets_build</c>).
+    /// Works with any <see cref="IRemoteConfig"/> provider (Firebase, ByteBrew, UGS), so app version conditions and A/B
+    /// experiments are the provider's own.
     /// Values count only when fetched this session: a stale cached mapping must not pin a player to an old release.
     /// </summary>
     public sealed class RemoteConfigContentOverrideSource : IContentOverrideSource
@@ -33,9 +33,9 @@ namespace ServiceImplementation.FireBaseRemoteConfig.RemoteContent
 
             return new ContentOverride
             {
-                source        = SourceId,
-                dataReleaseId = this.remoteConfig.GetRemoteConfigStringValue(context.Config.DataReleaseKey, string.Empty)?.Trim(),
-                assetsBuildId = this.remoteConfig.GetRemoteConfigStringValue(context.Config.AssetsBuildKey, string.Empty)?.Trim(),
+                source = SourceId,
+                data   = this.remoteConfig.GetRemoteConfigStringValue(context.Config.DataVersionKey, string.Empty)?.Trim(),
+                assets = this.remoteConfig.GetRemoteConfigStringValue(context.Config.AssetsVersionKey, string.Empty)?.Trim(),
             };
         }
     }
