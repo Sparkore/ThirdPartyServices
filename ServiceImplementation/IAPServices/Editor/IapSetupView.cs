@@ -185,7 +185,8 @@ namespace ServiceImplementation.IAPServices.Editor
 
             yield return ("App id", AndroidId == IosId ? null : $"Android is {AndroidId}, iOS is {IosId}: the sync uses one id for both stores",
                 () => SettingsService.OpenProjectSettings("Project/Player"), "Player settings");
-            yield return ("Installed in the game", IsInstalledInGame() ? null : "No installer calls IapInstaller.Install", null, null);
+            yield return ("Installed in the game", IsInstalledInGame() ? null : "No installer calls EconomyInstaller.Install (IAP ticked in Economy) or IapInstaller.Install",
+                () => GDKManagerEditor.Open("Economy"), "Economy");
             yield return ("GitHub CLI", this.gitHubProblem, () => Application.OpenURL("https://cli.github.com"), "Get it");
             if (this.gitHubProblem == null) yield return ("Sync workflow on GitHub", this.workflowProblem, null, null);
         }
@@ -252,8 +253,9 @@ namespace ServiceImplementation.IAPServices.Editor
 
         private static bool? installedInGame;   // scripts only change with a reload, which clears this
 
+        /// <summary>A game installer calls the GDK EconomyInstaller (which installs IAP when it is ticked there) or IapInstaller.</summary>
         private static bool IsInstalledInGame() => installedInGame ??=
-            AssetDatabase.FindAssets("Installer t:MonoScript", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath)
-                .Any(path => File.ReadAllText(path).Contains(nameof(IapInstaller) + ".Install("));
+            AssetDatabase.FindAssets("Installer t:MonoScript", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).Select(File.ReadAllText)
+                .Any(text => text.Contains("EconomyInstaller.Install(") || text.Contains(nameof(IapInstaller) + ".Install("));
     }
 }

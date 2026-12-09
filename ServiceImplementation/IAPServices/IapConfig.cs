@@ -5,7 +5,7 @@ namespace ServiceImplementation.IAPServices
     using GameConfigs;
     using UnityEngine;
 
-    /// <summary>In-app purchase settings, edited in the GDK Manager "IAP" page.</summary>
+    /// <summary>In-app purchase settings, edited in the GDK Manager "Economy > IAP" page.</summary>
     public class IapConfig : ScriptableObject, IGameConfig
     {
         [Tooltip("com.unity.purchasing version the IAP page installs.")]

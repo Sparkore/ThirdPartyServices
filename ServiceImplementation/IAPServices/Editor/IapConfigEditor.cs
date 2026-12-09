@@ -10,7 +10,7 @@ namespace ServiceImplementation.IAPServices.Editor
     using UnityEngine.UIElements;
 
     /// <summary>
-    /// GDK Manager "IAP" page. The top card always has one button: the next step that brings the products of the blueprint to the
+    /// GDK Manager "Economy > IAP" page. The top card always has one button: the next step that brings the products of the blueprint to the
     /// stores (push, check, write). Below it the products, read only, and the setup checklists. Products are edited in the blueprint.
     /// The settings live in Resources/GameConfigs/IapConfig.asset.
     /// </summary>
@@ -24,8 +24,8 @@ namespace ServiceImplementation.IAPServices.Editor
         protected override string ConfigName { get; } = nameof(IapConfig);
         protected override string ConfigPath { get; } = "GameConfigs";
 
-        public override string              MenuPath        => "IAP";
-        public override int                 MenuOrder       => GdkMenuOrder.Account + 50;
+        public override string              MenuPath        => "Economy/IAP";
+        public override int                 MenuOrder       => GdkMenuOrder.Economy + 10;
         public override string              MenuDescription => "Products sold for real money on Google Play and the App Store.";
         public override Func<GdkPageStatus> MenuStatus      => this.Status;
 
