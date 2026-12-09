@@ -10,7 +10,7 @@
         {
             if (!this.Container.HasBinding<UnityIapReceiptValidationKeys>())
             {
-                // The key set in GDK Manager > IAP; a game may bind its own keys instead.
+                // The key set in GDK Manager > Economy > IAP; a game may bind its own keys instead.
                 this.Container.Bind<UnityIapReceiptValidationKeys>()
                     .FromMethod(ctx =>
                     {
