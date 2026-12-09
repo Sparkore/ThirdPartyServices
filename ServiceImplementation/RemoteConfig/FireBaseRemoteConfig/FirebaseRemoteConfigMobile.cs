@@ -2,8 +2,10 @@
 namespace ServiceImplementation.FireBaseRemoteConfig
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
     using System.Threading.Tasks;
+    using Cysharp.Threading.Tasks;
     using Firebase;
     using Firebase.Extensions;
     using Firebase.RemoteConfig;
@@ -21,6 +23,13 @@ namespace ServiceImplementation.FireBaseRemoteConfig
 
         // The shared Firebase start-up (FirebaseInstaller). Games that do not bind it get the old behaviour: this class starts Firebase itself.
         [InjectOptional] private readonly ServiceImplementation.FirebaseServices.IFirebaseAppService firebaseApp;
+
+        // Custom signals set before the first fetch (e.g. sparkore_env from remote content), so conditions on them match it.
+        [InjectOptional] private readonly List<IRemoteConfigCustomSignals> customSignals;
+
+        private readonly List<Action<IReadOnlyCollection<string>>> updateListeners = new();
+        private volatile bool                                      firebaseReady;
+        private          bool                                      realtimeSubscribed;
 
         public bool IsConfigFetchedSucceed { get; private set; }
 
@@ -58,13 +67,52 @@ namespace ServiceImplementation.FireBaseRemoteConfig
             await this.FetchDataAsync();
         }
 
-        private Task FetchDataAsync()
+        private async Task FetchDataAsync()
         {
+            this.firebaseReady = true;
+            await this.ApplyCustomSignalsAsync();
+
             var fetchTask =
                 FirebaseRemoteConfig.DefaultInstance.FetchAsync(
                     TimeSpan.Zero);
 
-            return fetchTask.ContinueWithOnMainThread(this.FetchComplete);
+            await fetchTask.ContinueWithOnMainThread(this.FetchComplete);
+        }
+
+        private async Task ApplyCustomSignalsAsync()
+        {
+            if (this.customSignals == null || this.customSignals.Count == 0) return;
+
+            var signals = new Dictionary<string, object>();
+            foreach (var provider in this.customSignals)
+            {
+                IReadOnlyDictionary<string, object> values;
+                try
+                {
+                    values = provider?.CustomSignals;
+                }
+                catch (Exception e)
+                {
+                    this.logger.Error($"onelog: FirebaseRemoteConfig custom signals of {provider?.GetType().Name} failed: {e.Message}");
+                    continue;
+                }
+
+                if (values == null) continue;
+                foreach (var pair in values)
+                    if (!string.IsNullOrEmpty(pair.Key) && pair.Value != null) signals[pair.Key] = pair.Value;
+            }
+
+            if (signals.Count == 0) return;
+            try
+            {
+                await FirebaseRemoteConfig.DefaultInstance.SetCustomSignalsAsync(signals);
+                this.logger.Log($"onelog: FirebaseRemoteConfig custom signals set: {string.Join(", ", signals.Select(p => $"{p.Key}={p.Value}"))}");
+            }
+            catch (Exception e)
+            {
+                // The fetch still runs; conditions on these signals then do not match it.
+                this.logger.Error($"onelog: FirebaseRemoteConfig could not set custom signals: {e.Message}");
+            }
         }
 
         private void FetchComplete(Task fetchTask)
@@ -84,6 +132,7 @@ namespace ServiceImplementation.FireBaseRemoteConfig
 
             var info = FirebaseRemoteConfig.DefaultInstance.Info;
             this.logger.Log($"onelog: FirebaseRemoteConfig FetchComplete {info.LastFetchStatus}");
+            this.TrySubscribeRealtime();
 
             switch (info.LastFetchStatus)
             {
@@ -122,6 +171,77 @@ namespace ServiceImplementation.FireBaseRemoteConfig
                     throw new ArgumentOutOfRangeException();
             }
         }
+
+        #region Activate and Realtime
+
+        public async UniTask<bool> ActivateAsync()
+        {
+            if (!this.firebaseReady) return false;
+            try
+            {
+                var activated = await FirebaseRemoteConfig.DefaultInstance.ActivateAsync();
+                if (activated) this.IsConfigFetchedSucceed = true;
+                return activated;
+            }
+            catch (Exception e)
+            {
+                this.logger.Error($"onelog: FirebaseRemoteConfig activate failed: {e.Message}");
+                return false;
+            }
+        }
+
+        public void AddUpdateListener(Action<IReadOnlyCollection<string>> onUpdated)
+        {
+            if (onUpdated == null || this.updateListeners.Contains(onUpdated)) return;
+            this.updateListeners.Add(onUpdated);
+            this.TrySubscribeRealtime();
+        }
+
+        public void RemoveUpdateListener(Action<IReadOnlyCollection<string>> onUpdated) { this.updateListeners.Remove(onUpdated); }
+
+        // Realtime Remote Config: Firebase opens its connection when the first handler is added (after start-up, once someone listens).
+        private void TrySubscribeRealtime()
+        {
+            if (this.realtimeSubscribed || !this.firebaseReady || this.updateListeners.Count == 0) return;
+            this.realtimeSubscribed = true;
+            FirebaseRemoteConfig.DefaultInstance.OnConfigUpdateListener += this.OnConfigUpdate;
+            this.logger.Log("onelog: FirebaseRemoteConfig Realtime updates on.");
+        }
+
+        // Called on a Firebase thread: the keys go to the listeners on the main thread.
+        private void OnConfigUpdate(object sender, ConfigUpdateEventArgs args)
+        {
+            if (args.Error != RemoteConfigError.None)
+            {
+                this.logger.Warning($"onelog: FirebaseRemoteConfig Realtime update error: {args.Error}");
+                return;
+            }
+
+            var keys = (IReadOnlyCollection<string>)(args.UpdatedKeys?.ToList() ?? new List<string>());
+            UniTask.Post(() =>
+            {
+                foreach (var listener in this.updateListeners.ToList())
+                {
+                    try
+                    {
+                        listener(keys);
+                    }
+                    catch (Exception e)
+                    {
+                        this.logger.Exception(e);
+                    }
+                }
+            });
+        }
+
+        private void OnDestroy()
+        {
+            if (!this.realtimeSubscribed) return;
+            this.realtimeSubscribed = false;
+            FirebaseRemoteConfig.DefaultInstance.OnConfigUpdateListener -= this.OnConfigUpdate;
+        }
+
+        #endregion
 
         #region Get Data Remote Config
         public string GetRemoteConfigStringValue(string key, string defaultValue) { return !this.HasKey(key) ? defaultValue : FirebaseRemoteConfig.DefaultInstance.GetValue(key).StringValue; }
