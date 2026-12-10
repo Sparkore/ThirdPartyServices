@@ -56,6 +56,7 @@ namespace ServiceImplementation.FireBaseRemoteConfig
                 else
                 {
                     this.logger.Error($"Could not resolve all Firebase dependencies: {dependencyStatus}");
+                    UniTask.Post(() => this.ReportFetchFailed($"Firebase dependencies {dependencyStatus}"));
                 }
             });
         }
@@ -63,7 +64,12 @@ namespace ServiceImplementation.FireBaseRemoteConfig
         private async void InitWithSharedStartUp()
         {
             // The shared service logs why Firebase could not start (e.g. no google-services file).
-            if (!await this.firebaseApp.WhenReady()) return;
+            if (!await this.firebaseApp.WhenReady())
+            {
+                this.ReportFetchFailed("Firebase did not start");
+                return;
+            }
+
             await this.FetchDataAsync();
         }
 
@@ -139,6 +145,12 @@ namespace ServiceImplementation.FireBaseRemoteConfig
                 case LastFetchStatus.Success:
                     FirebaseRemoteConfig.DefaultInstance.ActivateAsync().ContinueWithOnMainThread(task =>
                     {
+                        if (task.IsFaulted || task.IsCanceled)
+                        {
+                            this.ReportFetchFailed("activate failed");
+                            return;
+                        }
+
                         this.logger.Log($"onelog: FirebaseRemoteConfig Remote data loaded and ready (last fetch time {info.FetchTime}).");
                         this.IsConfigFetchedSucceed = true;
                         this.signalBus.Fire(new RemoteConfigFetchedSucceededSignal(this));
@@ -162,14 +174,23 @@ namespace ServiceImplementation.FireBaseRemoteConfig
                             throw new ArgumentOutOfRangeException();
                     }
 
+                    this.ReportFetchFailed(info.LastFetchFailureReason.ToString());
                     break;
                 case LastFetchStatus.Pending:
                     this.logger.Log($"onelog: FirebaseRemoteConfig Latest Fetch call still pending.");
-
+                    this.ReportFetchFailed("still pending");
                     break;
                 default:
                     throw new ArgumentOutOfRangeException();
             }
+        }
+
+        // A fetch that ends without fresh values is reported too, so whoever waits for it (RemoteConfigLoader) stops now rather than
+        // at its timeout. TryFire: projects that install this provider without RemoteConfigServicesInstaller do not declare the signal.
+        private void ReportFetchFailed(string reason)
+        {
+            this.logger.Log($"onelog: FirebaseRemoteConfig fetch ended without fresh values ({reason}).");
+            this.signalBus.TryFire(new RemoteConfigFetchFailedSignal(this, reason));
         }
 
         #region Activate and Realtime
