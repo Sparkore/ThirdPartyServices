@@ -18,6 +18,7 @@ namespace ServiceImplementation.FireBaseRemoteConfig
             FirebaseInstaller.Install(this.Container);
             RemoteConfigInstaller.Install(this.Container);
             this.Container.DeclareSignal<RemoteConfigFetchedSucceededSignal>().OptionalSubscriber();
+            this.Container.DeclareSignal<RemoteConfigFetchFailedSignal>().OptionalSubscriber();
 
             // Settings from the GDK Manager "Remote Config" tab; null (defaults) until the tab has created them.
             this.Container.Bind<RemoteConfigFetchConfig>()

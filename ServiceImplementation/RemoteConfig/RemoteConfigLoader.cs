@@ -7,8 +7,9 @@ namespace ServiceImplementation.FireBaseRemoteConfig
 
     /// <summary>
     /// Fetches remote config once per session for the loading screen, never longer than the timeout set in the "Remote Config" tab.
-    /// <see cref="IRemoteConfig"/> only reports a successful fetch; a failed or throttled fetch never reports, so callers must not wait on it
-    /// without a timeout. This class adds that timeout, and skips the wait on the first launch (the fetch then serves the next launch).
+    /// A provider that reports a failed fetch (<see cref="RemoteConfigFetchFailedSignal"/>, Firebase) ends the wait at once; one that only
+    /// reports success would leave callers waiting, so the wait is always bounded by a timeout as well. The wait is skipped on the first
+    /// launch (the fetch then serves the next launch).
     /// </summary>
     public sealed class RemoteConfigLoader
     {
@@ -49,7 +50,8 @@ namespace ServiceImplementation.FireBaseRemoteConfig
 
             var timeout = this.config?.FetchTimeoutSeconds ?? 5f;
             var winner  = await UniTask.WhenAny(this.fetched.Task, UniTask.Delay(TimeSpan.FromSeconds(timeout), DelayType.Realtime));
-            if (winner == 1) Debug.LogWarning($"[RemoteConfig] Fetch did not finish within {timeout}s (offline, throttled or failed). Continuing with default values.");
+            if (winner == 1) Debug.LogWarning($"[RemoteConfig] Fetch did not finish within {timeout}s. Continuing without fresh values.");
+            else if (!this.IsFetched) Debug.LogWarning("[RemoteConfig] Fetch failed (offline, throttled or an error). Continuing without fresh values.");
             return this.IsFetched;
         }
 
@@ -86,6 +88,7 @@ namespace ServiceImplementation.FireBaseRemoteConfig
             }
 
             this.signalBus.Subscribe<RemoteConfigFetchedSucceededSignal>(this.OnFetched);
+            this.signalBus.Subscribe<RemoteConfigFetchFailedSignal>(this.OnFetchFailed);
             this.remoteConfig.Initialize();
         }
 
@@ -94,5 +97,8 @@ namespace ServiceImplementation.FireBaseRemoteConfig
             PlayerPrefs.SetInt(FetchedBeforeKey, 1);
             this.fetched.TrySetResult();
         }
+
+        // The fetch is over without fresh values: the waits end now (IsFetched stays false) instead of at their timeout.
+        private void OnFetchFailed() => this.fetched.TrySetResult();
     }
 }
