@@ -6,7 +6,7 @@ namespace ServiceImplementation.FirebaseServices
     /// <summary>
     /// Firebase settings edited in the GDK Manager "Firebase" pages: which Firebase SDK version and products the project uses,
     /// and where the downloaded SDK packages and the google-services files are kept.
-    /// The tab installs the ticked products with one click; nothing here is read at runtime except <see cref="LogInitialization"/>.
+    /// The tab installs the ticked products with one click; at runtime only <see cref="LogInitialization"/> and the Crashlytics log settings are read.
     /// </summary>
     public class FirebaseConfig : ScriptableObject, IGameConfig
     {
@@ -33,6 +33,27 @@ namespace ServiceImplementation.FirebaseServices
         [Tooltip("Log the Firebase start-up result.")]
         [SerializeField] private bool logInitialization = true;
 
+        [Header("Crashlytics logs")]
+        [Tooltip("Breadcrumbs (log lines shown with a report) in builds with ENABLE_DEBUG.")]
+        [SerializeField] private CrashlyticsLogLevel debugBuildBreadcrumbs = CrashlyticsLogLevel.All;
+
+        [Tooltip("Builds with ENABLE_DEBUG: send Debug.LogError and failed asserts as non-fatal reports.")]
+        [SerializeField] private bool debugBuildErrorsAsNonFatal = true;
+
+        [Tooltip("Breadcrumbs (log lines shown with a report) in release builds (no ENABLE_DEBUG).")]
+        [SerializeField] private CrashlyticsLogLevel releaseBuildBreadcrumbs = CrashlyticsLogLevel.Warning;
+
+        [Tooltip("Release builds: send Debug.LogError and failed asserts as non-fatal reports.")]
+        [SerializeField] private bool releaseBuildErrorsAsNonFatal;
+
+        [Tooltip("Most non-fatal reports one session sends; the same message and stack is sent once per session anyway.")]
+        [Min(0)]
+        [SerializeField] private int maxNonFatalsPerSession = 30;
+
+        [Tooltip("Report uncaught C# exceptions as crashes instead of non-fatals. A Unity exception does not close the app, " +
+                 "so this lowers the crash-free numbers for errors players may not notice.")]
+        [SerializeField] private bool uncaughtExceptionsAsFatal;
+
         public bool   TrackLatestVersion => this.trackLatestVersion;
         public string SdkVersion        => this.sdkVersion;
         public string EdmVersion        => this.edmVersion;
@@ -42,6 +63,10 @@ namespace ServiceImplementation.FirebaseServices
         public bool   UseRemoteConfig   => this.useRemoteConfig;
         public bool   UseCrashlytics    => this.useCrashlytics;
         public bool   LogInitialization => this.logInitialization;
+
+        public CrashlyticsLogSettings DebugBuildLogs   => new(this.debugBuildBreadcrumbs, this.debugBuildErrorsAsNonFatal, this.maxNonFatalsPerSession);
+        public CrashlyticsLogSettings ReleaseBuildLogs => new(this.releaseBuildBreadcrumbs, this.releaseBuildErrorsAsNonFatal, this.maxNonFatalsPerSession);
+        public bool                   UncaughtExceptionsAsFatal => this.uncaughtExceptionsAsFatal;
 
 #if UNITY_EDITOR
         /// <summary>Sets the SDK versions (null keeps a value). Returns true when something changed.</summary>
