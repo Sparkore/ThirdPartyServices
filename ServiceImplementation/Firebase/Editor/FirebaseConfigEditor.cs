@@ -158,9 +158,29 @@ namespace ServiceImplementation.FirebaseServices.Editor
             });
             page.RegisterCallback<AttachToPanelEvent>(_ => RefreshStatus());
 
+            var logs = Section("Logs",
+                "What CrashlyticsReporter sends: breadcrumbs are the log lines shown with a report; non-fatals are reports for Debug.LogError, " +
+                "failed asserts and exceptions on worker threads (jobs, DOTS). Debug builds are the ones with ENABLE_DEBUG. " +
+                "Main-thread exceptions and native crashes are reported by the SDK itself.");
+            foreach (var field in new[]
+                     {
+                         "debugBuildBreadcrumbs", "debugBuildErrorsAsNonFatal", "releaseBuildBreadcrumbs", "releaseBuildErrorsAsNonFatal",
+                         "maxNonFatalsPerSession", "uncaughtExceptionsAsFatal",
+                     })
+            {
+                var propertyField = new PropertyField(this.serializedConfig.FindProperty(field));
+                propertyField.RegisterValueChangeCallback(_ => AssetDatabase.SaveAssetIfDirty(this.Config));
+                logs.Add(propertyField);
+            }
+
+            logs.Bind(this.serializedConfig);
+            page.Add(logs);
+
             page.Add(Section("Game setup",
-                "Crashlytics starts with the Firebase app (IFirebaseAppService, started by any Firebase installer), so it needs no installer line of its own. " +
-                "Uncaught exceptions and native crashes are sent on the next launch; check them in the Firebase console under Crashlytics."));
+                "Crashes and uncaught exceptions are reported as soon as Firebase starts (any Firebase installer starts it). " +
+                "For logs and report context, add FirebaseCrashlyticsInstaller.Install(Container) to the project installer and set keys through ICrashContext. " +
+                "Native frames need the build's symbols: the build pipeline's crashlytics-symbols input uploads them. " +
+                "Reports are sent on the next launch; check them in the Firebase console under Crashlytics."));
             return page;
         }
 

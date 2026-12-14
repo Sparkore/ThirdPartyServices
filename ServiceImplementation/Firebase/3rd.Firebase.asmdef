@@ -18,6 +18,11 @@
             "name": "com.google.firebase.app",
             "expression": "",
             "define": "FIREBASE_APP_EXISTS"
+        },
+        {
+            "name": "com.google.firebase.crashlytics",
+            "expression": "",
+            "define": "FIREBASE_CRASHLYTICS_EXISTS"
         }
     ],
     "noEngineReferences": false
