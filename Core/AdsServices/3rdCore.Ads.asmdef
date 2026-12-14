@@ -8,7 +8,6 @@
         "Unity.TextMeshPro",
         "UniTask",
         "Zenject-Signals",
-        "GameFoundation.UIModule",
         "FirebaseRemoteConfig"
     ],
     "includePlatforms": [],
