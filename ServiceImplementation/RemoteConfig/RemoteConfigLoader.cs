@@ -73,6 +73,8 @@ namespace ServiceImplementation.FireBaseRemoteConfig
                 // The caller's time is up: it continues without fresh values.
             }
 
+            // External cancellation tokens or provider signals may resume off the Unity main thread.
+            await UniTask.SwitchToMainThread();
             return this.IsFetched;
         }
 

@@ -39,7 +39,7 @@ namespace ServiceImplementation.FireBaseRemoteConfig.RemoteContent
         {
             this.Listen();
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            deadline.CancelAfter(timeout);
+            using var timer    = deadline.CancelAfterSlim(timeout, DelayType.Realtime);
             var fresh = await this.loader.WaitAsync(deadline.Token);
             cancellation.ThrowIfCancellationRequested();
             return fresh;
@@ -68,6 +68,7 @@ namespace ServiceImplementation.FireBaseRemoteConfig.RemoteContent
         {
             // False when another listener already activated these values: the content may still have changed, so notify anyway.
             var activated = await this.remoteConfig.ActivateAsync();
+            await UniTask.SwitchToMainThread();
             Debug.Log($"[RemoteContent] Realtime Remote Config update of the content parameters (activated now: {activated}).");
             this.Changed?.Invoke();
         }
