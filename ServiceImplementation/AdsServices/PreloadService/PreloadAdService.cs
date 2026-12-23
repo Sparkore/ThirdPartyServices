@@ -3,6 +3,7 @@ namespace ServiceImplementation.AdsServices.PreloadService
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
     using Core.AdsServices;
     using Core.AdsServices.Signals;
     using Core.AnalyticServices;
@@ -30,6 +31,7 @@ namespace ServiceImplementation.AdsServices.PreloadService
         private Dictionary<IAOAAdService, UnScaleInGameStopWatch>            aoaAdStartTime          = new();
         
         private bool isLoadingAds = false;
+        private readonly CancellationTokenSource loadLoop = new();
         
         public PreloadAdService(List<IAdLoadService> adLoadServices, AdServicesConfig adServicesConfig, SignalBus signalBus, IAnalyticServices analyticServices, List<IAOAAdService> aOAAdServices, UnScaleInGameStopWatchManager unScaleInGameStopWatchManager)
         {
@@ -54,10 +56,16 @@ namespace ServiceImplementation.AdsServices.PreloadService
             isLoadingAds = true;
             try
             {
-                Debug.Log("load ads interval");
-                this.adLoadServices.ForEach(this.LoadAdsOneTime);
-                await UniTask.Delay(TimeSpan.FromSeconds(this.adServicesConfig.IntervalLoadAds));
-                this.StartLoadAds();
+                // Every interval: loads what is not ready, so a failed load (offline, no fill) is tried again.
+                while (true)
+                {
+                    this.adLoadServices.ForEach(this.LoadAdsOneTime);
+                    await UniTask.Delay(TimeSpan.FromSeconds(Math.Max(1, this.adServicesConfig.IntervalLoadAds)), DelayType.UnscaledDeltaTime, cancellationToken: this.loadLoop.Token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Disposed.
             }
             catch (Exception e)
             {
@@ -151,6 +159,8 @@ namespace ServiceImplementation.AdsServices.PreloadService
 
         public void Dispose()
         {
+            this.loadLoop.Cancel();
+            this.loadLoop.Dispose();
             this.signalBus.TryUnsubscribe<RewardedAdCompletedSignal>(this.LoadRewardAdsAfterShow);
             this.signalBus.TryUnsubscribe<InterstitialAdClosedSignal>(this.LoadInterAdsAfterShow);
             this.signalBus.TryUnsubscribe<RewardedSkippedSignal>(this.LoadRewardAdsAfterSkip);

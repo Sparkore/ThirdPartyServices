@@ -92,6 +92,8 @@ namespace ServiceImplementation.AdsServices.AppLovin
         
         public void Dispose()
         {
+            // The MAX events are static: without this the wrapper of an earlier play session (no domain reload) would answer again.
+            MaxSdkCallbacks.OnSdkInitializedEvent -= OnSDKInitializedHandler;
             // this.DisposeBannerAds();
             // this.DisposeInterstitialAds();
             this.DisposeRewardedAds();
@@ -470,6 +472,11 @@ namespace ServiceImplementation.AdsServices.AppLovin
 
         #region Rewarded
 
+#if UNITY_EDITOR
+        /// <summary>Ad unit of the MAX test popup in the editor when the settings have none; never in a build.</summary>
+        private const string EditorRewardedAdId = "editor_test_rewarded";
+#endif
+
         private void InitRewardedAds()
         {
             MaxSdkCallbacks.Rewarded.OnAdHiddenEvent         += this.OnRewardedHidden;
@@ -478,6 +485,7 @@ namespace ServiceImplementation.AdsServices.AppLovin
             MaxSdkCallbacks.Rewarded.OnAdLoadFailedEvent     += this.OnRewardedAdLoadFailedHandler;
             MaxSdkCallbacks.Rewarded.OnAdClickedEvent        += this.OnRewardedAdClickedHandler;
             MaxSdkCallbacks.Rewarded.OnAdDisplayedEvent      += this.OnRewardedAdDisplayedHandler;
+            MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent  += this.OnRewardedAdDisplayFailedHandler;
 
             this.InternalLoadRewarded(AdPlacement.Default);
         }
@@ -490,6 +498,7 @@ namespace ServiceImplementation.AdsServices.AppLovin
             MaxSdkCallbacks.Rewarded.OnAdLoadFailedEvent     -= this.OnRewardedAdLoadFailedHandler;
             MaxSdkCallbacks.Rewarded.OnAdClickedEvent        -= this.OnRewardedAdClickedHandler;
             MaxSdkCallbacks.Rewarded.OnAdDisplayedEvent      -= this.OnRewardedAdDisplayedHandler;
+            MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent  -= this.OnRewardedAdDisplayFailedHandler;
         }
 
         private void OnRewardedCompleted(string arg1, MaxSdkBase.Reward arg2, MaxSdkBase.AdInfo arg3) { this.rewardedCompleted[this.currentShowingRewarded] = true; }
@@ -539,6 +548,11 @@ namespace ServiceImplementation.AdsServices.AppLovin
             if(string.IsNullOrEmpty(id))
                 id = this.AppLovinSetting.DefaultRewardedAdId.Id;
 
+#if UNITY_EDITOR
+            // MAX shows its own test popup in the editor for any id: ads can be tried before the project has its ad units.
+            if (string.IsNullOrEmpty(id)) id = EditorRewardedAdId;
+#endif
+
             return !string.IsNullOrEmpty(id);
         }
 
@@ -571,12 +585,16 @@ namespace ServiceImplementation.AdsServices.AppLovin
 
         private void InternalShowRewarded(AdPlacement placement)
         {
-            if (!this.TryGetRewardedAdsId(placement.Name, out var id)) return;
+            // No ad unit, or no ad loaded: no MAX event follows, so the caller is told now instead of waiting forever.
+            if (!this.TryGetRewardedAdsId(placement.Name, out var id) || !MaxSdk.IsRewardedAdReady(id))
+            {
+                this.OnRewardedSkipped(placement);
+                return;
+            }
 
-            this.rewardedCompleted.TryAdd(placement, false);
             this.rewardedCompleted[placement] = false;
+            this.currentShowingRewarded       = placement;
             MaxSdk.ShowRewardedAd(id, placement.Name);
-            this.currentShowingRewarded = placement;
         }
 
         #endregion
@@ -619,6 +637,13 @@ namespace ServiceImplementation.AdsServices.AppLovin
         private void OnRewardedAdClickedHandler(string arg1, MaxSdkBase.AdInfo arg2) { this.signalBus.Fire(new RewardedAdClickedSignal(arg2.Placement)); }
 
         private void OnRewardedAdDisplayedHandler(string arg1, MaxSdkBase.AdInfo arg2) { this.signalBus.Fire(new RewardedAdDisplayedSignal(arg2.Placement)); }
+
+        // The ad was loaded but could not be shown: no hidden event follows, so the show ends here as not watched.
+        private void OnRewardedAdDisplayFailedHandler(string arg1, MaxSdkBase.ErrorInfo arg2, MaxSdkBase.AdInfo arg3)
+        {
+            this.logService.Log($"Rewarded ad failed to display: {arg2?.Message}");
+            this.OnRewardedSkipped(this.currentShowingRewarded ?? AdPlacement.Default);
+        }
 
         private void OnRewardedAdLoadFailedHandler(string arg1, MaxSdkBase.ErrorInfo arg2)
         {
