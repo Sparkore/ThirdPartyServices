@@ -17,7 +17,7 @@ namespace ServiceImplementation.FirebaseAnalyticTracker
         {
             foreach (var (key, value) in changedProps)
             {
-                Firebase.Analytics.FirebaseAnalytics.SetUserProperty(key, JsonConvert.SerializeObject(value));
+                Firebase.Analytics.FirebaseAnalytics.SetUserProperty(key, value.ToUserPropertyValue());
             }
         }
 
