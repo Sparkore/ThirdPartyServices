@@ -40,6 +40,25 @@ namespace ServiceImplementation.FirebaseAnalyticTracker
             return string.IsNullOrEmpty(error);
         }
 
+        private const int MaxUserPropertyLength = 36;
+
+        /// <summary>
+        /// The text of a user property: a string as it is (JSON would put quotes around it), a bool as 1 / 0, a number with a dot,
+        /// cut at the 36 characters Firebase keeps.
+        /// </summary>
+        public static string ToUserPropertyValue(this object value)
+        {
+            var text = value switch
+            {
+                null                     => string.Empty,
+                string plain             => plain,
+                bool flag                => flag ? "1" : "0",
+                System.IFormattable number => number.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+                _                        => Newtonsoft.Json.JsonConvert.SerializeObject(value),
+            };
+            return text.Length <= MaxUserPropertyLength ? text : text.Substring(0, MaxUserPropertyLength);
+        }
+
         /// <summary>
         /// Based on the firebase analytics parameter values requirments
         /// https://firebase.google.com/docs/reference/cpp/group/parameter-names

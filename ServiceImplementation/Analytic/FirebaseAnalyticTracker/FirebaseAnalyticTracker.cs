@@ -93,9 +93,18 @@
             else if (!this.unavailable) FirebaseAnalytics.SetUserId(userId);
         }
 
+        // Firebase refuses this name as a user property: the id goes through SetUserId.
+        private const string UserIdProperty = "user_id";
+
         protected override void OnChangedProps(Dictionary<string, object> changedProps)
         {
-            if (this.CanSend) FirebaseAnalytics.SetUserProperty(changedProps);
+            if (!this.CanSend) return;
+            var included = this.customizationConfig.IncludeUserProperties;
+            var sent = changedProps.Where(prop => prop.Key != UserIdProperty && (included is not { Count: > 0 } || included.Contains(prop.Key)))
+                .ToDictionary(prop => prop.Key, prop => prop.Value);
+            if (sent.Count == 0) return;
+            if (this.analyticConfig.debugMode) Debug.Log($"Firebase: user properties - {JsonConvert.SerializeObject(sent)}");
+            FirebaseAnalytics.SetUserProperty(sent);
         }
 
         protected override void OnEvent(string name, Dictionary<string, object> data)
