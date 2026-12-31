@@ -26,7 +26,11 @@ namespace ServiceImplementation.SignIn
             false;
 #endif
 
-        public async UniTask<AuthCredential> GetCredentialAsync()
+        public UniTask<AuthCredential> GetCredentialAsync() => this.GetCredentialAsync(canAsk: true);
+
+        public UniTask<AuthCredential> GetSilentCredentialAsync() => this.GetCredentialAsync(canAsk: false);
+
+        private async UniTask<AuthCredential> GetCredentialAsync(bool canAsk)
         {
 #if GOOGLE_PLAY_GAMES_PLUGIN && UNITY_ANDROID && !UNITY_EDITOR
             try
@@ -36,7 +40,7 @@ namespace ServiceImplementation.SignIn
                 {
                     // Silent sign-in first; when the player has not signed in to Play Games on this device, show its sign-in sheet.
                     var status = await SignIn(platform.Authenticate);
-                    if (status != GooglePlayGames.BasicApi.SignInStatus.Success) status = await SignIn(platform.ManuallyAuthenticate);
+                    if (canAsk && status != GooglePlayGames.BasicApi.SignInStatus.Success) status = await SignIn(platform.ManuallyAuthenticate);
                     if (status != GooglePlayGames.BasicApi.SignInStatus.Success)
                     {
                         Debug.LogWarning($"[Account] Google Play Games sign-in failed: {status}");
