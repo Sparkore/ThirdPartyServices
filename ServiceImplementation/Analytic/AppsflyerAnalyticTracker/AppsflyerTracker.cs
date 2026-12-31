@@ -12,14 +12,12 @@ namespace ServiceImplementation.AppsflyerAnalyticTracker
     using Core.AnalyticServices.CommonEvents;
     using Core.AnalyticServices.Data;
     using GameFoundation.Scripts.Utilities.Extension;
-    using GameFoundation.Scripts.Utilities.LogService;
     using Newtonsoft.Json;
     using UnityEngine;
     using Zenject;
 
     public class AppsflyerTracker : BaseTracker
     {
-        private readonly          ILogService                       logger;
         private readonly          AnalyticsEventCustomizationConfig customizationConfig;
         protected override        TaskCompletionSource<bool>        TrackerReady         { get; } = new();
         protected sealed override Dictionary<Type, EventDelegate>   CustomEventDelegates { get; }
@@ -28,23 +26,20 @@ namespace ServiceImplementation.AppsflyerAnalyticTracker
         protected override        Dictionary<string, string>        CustomEventKeys      => this.customizationConfig.CustomEventKeys;
 
 
-        public AppsflyerTracker(ILogService logger, SignalBus signalBus, AnalyticConfig analyticConfig,
+        public AppsflyerTracker(SignalBus signalBus, AnalyticConfig analyticConfig,
             AnalyticsEventCustomizationConfig customizationConfig,
             AppsflyerPurchaseConnectorReceiptValidator receiptValidator) : base(signalBus, analyticConfig)
         {
-            this.logger = logger;
             _ = receiptValidator; // Resolving this dependency subscribes the ROI360 callback bridge before SDK setup.
             CustomEventDelegates = new Dictionary<Type, EventDelegate>
             {
                 { typeof(AdsRevenueEvent), this.TrackAdsRevenue }
             };
-            
-            this.customizationConfig = customizationConfig;
 
-            if (customizationConfig.CustomEventKeys.Count == 0)
-            {
-                this.logger.Error($"CustomEventKeys is empty, please Init in your ProjectInstaller");
-            }
+            // Here and not in TrackerSetup: the base constructor runs that one before this dictionary exists.
+            if (!analyticConfig.AppsflyerIsEnableRoi360) this.CustomEventDelegates.Add(typeof(IapTransactionDidSucceed), this.TrackIAP);
+
+            this.customizationConfig = customizationConfig;
         }
 
         protected override Task TrackerSetup()
@@ -54,11 +49,6 @@ namespace ServiceImplementation.AppsflyerAnalyticTracker
 
             if (this.analyticConfig.debugMode) Debug.Log($"Setting up appsflyer tracker");
             
-            if (!analyticConfig.AppsflyerIsEnableRoi360)
-            {
-                CustomEventDelegates.Add( typeof(IapTransactionDidSucceed), this.TrackIAP );
-            }
-
             var apiId  = this.analyticConfig.AppsflyerAppId;
             var devKey = this.analyticConfig.AppsflyerDevKey;
 
@@ -91,6 +81,8 @@ namespace ServiceImplementation.AppsflyerAnalyticTracker
             return this.TrackerReady.Task;
         }
 
+        protected override bool Accepts(IEvent trackedEvent) => !this.customizationConfig.AppsflyerOwnEventsOnly || trackedEvent is IAppsflyerEvent;
+
         protected override void SetUserId(string userId)
         {
             if (this.analyticConfig.debugMode) Debug.Log($"Appsflyer: SetUserId - {userId}");
@@ -99,6 +91,7 @@ namespace ServiceImplementation.AppsflyerAnalyticTracker
 
         protected override void OnChangedProps(Dictionary<string, object> changedProps)
         {
+            if (this.customizationConfig.AppsflyerOwnEventsOnly) return;
             var convertedData = changedProps.ToDictionary(pair => pair.Key, pair => pair.Value?.ToString());
             if (this.analyticConfig.debugMode) Debug.Log($"Appsflyer: OnChangedProps - {JsonConvert.SerializeObject(convertedData)}");
             AppsFlyer.setAdditionalData(convertedData);
@@ -165,6 +158,7 @@ namespace ServiceImplementation.AppsflyerAnalyticTracker
             additionalParams.Add(AdRevenueScheme.AD_UNIT, adsRevenueEvent.AdUnit);
             additionalParams.Add(AdRevenueScheme.AD_TYPE, adsRevenueEvent.AdFormat);
             additionalParams.Add(AdRevenueScheme.PLACEMENT, adsRevenueEvent.Placement);
+            if (!string.IsNullOrEmpty(adsRevenueEvent.Country)) additionalParams.Add(AdRevenueScheme.COUNTRY, adsRevenueEvent.Country);
             var logRevenue = new AFAdRevenueData(adsRevenueEvent.AdNetwork, mediationNetworkType, adsRevenueEvent.Currency, adsRevenueEvent.Revenue);
 
             if (this.analyticConfig.debugMode) Debug.Log($"Appsflyer: TrackAdsRevenue - network:{adsRevenueEvent.AdNetwork} mediation:{mediationNetworkType} currency:{adsRevenueEvent.Currency} revenue:{adsRevenueEvent.Revenue} - {JsonConvert.SerializeObject(additionalParams)}");
