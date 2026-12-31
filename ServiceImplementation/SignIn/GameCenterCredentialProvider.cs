@@ -24,6 +24,12 @@ namespace ServiceImplementation.SignIn
             false;
 #endif
 
+        /// <summary>
+        /// Game Center has one way in, meant for the start of a game: a device signed in to it only shows its welcome banner, on any other
+        /// iOS may offer its own sign-in.
+        /// </summary>
+        public UniTask<AuthCredential> GetSilentCredentialAsync() => this.GetCredentialAsync();
+
         public async UniTask<AuthCredential> GetCredentialAsync()
         {
 #if APPLE_GAMEKIT_PLUGIN && UNITY_IOS && !UNITY_EDITOR
