@@ -128,6 +128,12 @@ namespace Core.AnalyticServices.Editor
                 info.Note = "Not sent to Firebase: Firebase measures sessions and engagement itself (AnalyticsStarter.IgnoredEvents).";
             }
 
+            else if (typeof(IAppsflyerEvent).IsAssignableFrom(type))
+            {
+                info.Kind = AnalyticsEventKind.Ignored;
+                info.Note = "Sent to AppsFlyer only (IAppsflyerEvent).";
+            }
+
             foreach (var member in Members(type))
             {
                 var valueType = member is FieldInfo f ? f.FieldType : ((PropertyInfo)member).PropertyType;

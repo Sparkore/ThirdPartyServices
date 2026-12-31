@@ -39,7 +39,8 @@ namespace ServiceImplementation.AdsServices.AdRevenueTracker
                 Currency           = "USD",
                 Placement          = adInfo.Placement,
                 AdNetwork          = adInfo.NetworkName,
-                AdFormat           = adInfo.AdFormat
+                AdFormat           = adInfo.AdFormat,
+                Country            = MaxSdk.GetSdkConfiguration()?.CountryCode
             };
 
             this.signalBus.Fire(new AdRevenueSignal(adsRevenueEvent));

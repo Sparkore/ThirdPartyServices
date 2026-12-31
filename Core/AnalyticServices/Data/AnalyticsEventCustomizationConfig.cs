@@ -14,5 +14,11 @@
         /// name back, so a game with its own list keeps the device and install properties of <see cref="UserProperties"/> out with it.
         /// </summary>
         public HashSet<string> IncludeUserProperties { get; set; } = new();
+
+        /// <summary>
+        /// AppsFlyer gets only the <see cref="IAppsflyerEvent"/>s, ad revenue and purchases, and no user properties. Off = every event and
+        /// property of the game goes there too. Set it before the first event is tracked.
+        /// </summary>
+        public bool AppsflyerOwnEventsOnly { get; set; }
     }
 }

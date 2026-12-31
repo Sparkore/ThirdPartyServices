@@ -13,6 +13,9 @@ namespace Core.AnalyticServices.CommonEvents
         public string Placement;
         public string Currency;
         public double Revenue;
+
+        /// <summary>The player's country (ISO 3166-1, 2 letters) as the ad service knows it; empty when it does not say.</summary>
+        public string Country;
     }
 
     public class AdRevenueConstants

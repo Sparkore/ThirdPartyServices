@@ -33,6 +33,11 @@ namespace Core.AnalyticServices.Data
         protected virtual HashSet<string> IncludeEvents { get; }
 
         /// <summary>
+        /// Whether this tracker sends the event under its own name. Not asked for the events of <see cref="CustomEventDelegates"/>.
+        /// </summary>
+        protected virtual bool Accepts(IEvent trackedEvent) => trackedEvent is not IAppsflyerEvent;
+
+        /// <summary>
         /// mapping of analytic event name or parameter which require specific mapping to the tracker
         /// </summary>
         protected virtual Dictionary<string, string> CustomEventKeys { get; }
@@ -116,6 +121,7 @@ namespace Core.AnalyticServices.Data
                 string                     eventName;
                 Dictionary<string, object> eventData;
 
+                if (!this.Accepts(trackedEvent)) return;
                 if (this.IgnoreEvents != null && this.IgnoreEvents.Contains(trackedEvent.GetType())) return;
 
                 if (trackedEvent is CustomEvent customEvent)
