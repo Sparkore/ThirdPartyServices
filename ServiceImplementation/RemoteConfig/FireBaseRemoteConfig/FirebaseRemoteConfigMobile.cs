@@ -21,7 +21,7 @@ namespace ServiceImplementation.FireBaseRemoteConfig
         [Inject] private readonly ILogService logger;
         [Inject] private readonly SignalBus   signalBus;
 
-        // The shared Firebase start-up (FirebaseInstaller). Games that do not bind it get the old behaviour: this class starts Firebase itself.
+        // Bound by FirebaseInstaller. Games that do not bind it still share the one start-up of FirebaseAppService.
         [InjectOptional] private readonly ServiceImplementation.FirebaseServices.IFirebaseAppService firebaseApp;
 
         // Custom signals set before the first fetch (e.g. sparkore_env from remote content), so conditions on them match it.
@@ -38,33 +38,14 @@ namespace ServiceImplementation.FireBaseRemoteConfig
         private void InitFirebase()
         {
             this.logger.Log($"onelog: FirebaseRemoteConfig InitFirebase");
-            if (this.firebaseApp != null)
-            {
-                this.InitWithSharedStartUp();
-                return;
-            }
-
-            FirebaseApp.CheckAndFixDependenciesAsync().ContinueWith(task =>
-            {
-                var dependencyStatus = task.Result;
-
-                this.logger.Log($"onelog: FirebaseRemoteConfig CheckAndFixDependenciesAsync {dependencyStatus}");
-                if (dependencyStatus == DependencyStatus.Available)
-                {
-                    this.FetchDataAsync();
-                }
-                else
-                {
-                    this.logger.Error($"Could not resolve all Firebase dependencies: {dependencyStatus}");
-                    UniTask.Post(() => this.ReportFetchFailed($"Firebase dependencies {dependencyStatus}"));
-                }
-            });
+            this.InitWithSharedStartUp();
         }
 
         private async void InitWithSharedStartUp()
         {
             // The shared service logs why Firebase could not start (e.g. no google-services file).
-            if (!await this.firebaseApp.WhenReady())
+            var startUp = this.firebaseApp ?? new ServiceImplementation.FirebaseServices.FirebaseAppService();
+            if (!await startUp.WhenReady())
             {
                 this.ReportFetchFailed("Firebase did not start");
                 return;
