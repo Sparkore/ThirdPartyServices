@@ -7,7 +7,9 @@ namespace ServiceImplementation.FirebaseServices
     /// <summary>
     /// Starts the Firebase app once for every Firebase product (Analytics, Remote Config, Crashlytics...).
     /// Firebase has to finish its dependency check before any product is used, and the check must not run twice at the same time,
-    /// so products wait on <see cref="WhenReady"/> instead of starting Firebase themselves.
+    /// so products wait on <see cref="WhenReady"/> instead of starting Firebase themselves. Game code that uses Firebase directly has to
+    /// wait on it too: creating the Firebase app on a worker thread (<c>CheckAndFixDependenciesAsync().ContinueWith(...)</c>) while the
+    /// main thread also asks for it blocks both threads forever.
     /// </summary>
     public interface IFirebaseAppService
     {
@@ -18,13 +20,21 @@ namespace ServiceImplementation.FirebaseServices
     /// <inheritdoc />
     public sealed class FirebaseAppService : IFirebaseAppService
     {
-        private readonly bool       log;
-        private          Task<bool> ready;
+        // One start-up for the whole app, also when a product was created without the bound service.
+        private static Task<bool> ready;
+
+        private readonly bool log;
 
         /// <param name="log">Log the start-up result (<see cref="FirebaseConfig.LogInitialization"/>).</param>
         public FirebaseAppService(bool log = true) { this.log = log; }
 
-        public Task<bool> WhenReady() => this.ready ??= this.Start();
+        /// <inheritdoc />
+        /// <remarks>Call it on the main thread: the first call starts Firebase on the calling thread.</remarks>
+        public Task<bool> WhenReady() => ready ??= this.Start();
+
+        // Play mode without a domain reload keeps static fields.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStartUp() => ready = null;
 
         private async Task<bool> Start()
         {
